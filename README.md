@@ -17,14 +17,6 @@ github-settings push
 - `plan` previews changes without writes.
 - `check` compares the declaration with live settings without writes.
 - `push` applies changes to the current repository.
-- `plan`, `check`, and `push` reject declarations targeting a different repository.
-
-## Development
-
-- `just run` runs the app.
-- `just check` runs linters.
-- `just test` runs tests.
-- `just install` installs the binary.
 
 ## Nix installation
 
