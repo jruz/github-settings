@@ -76,7 +76,7 @@ fn report(error: &Error) -> String {
     let handler = miette::GraphicalReportHandler::new().with_wrap_lines(false);
     let mut rendered = String::new();
     match handler.render_report(&mut rendered, error) {
-        Ok(()) => rendered,
+        Ok(()) => rendered.trim_end_matches('\n').to_owned(),
         Err(render_error) => format!("{error}\nfailed to render error report: {render_error}"),
     }
 }

@@ -35,6 +35,7 @@ pub enum Error {
 #[derive(Clone, Copy)]
 pub enum Event<'event> {
     Applied(&'event str),
+    Checked(&'event [plan::Change]),
     Failed(&'event str),
     Planned(&'event [plan::Change]),
     Pulled(&'event std::path::Path),
@@ -85,11 +86,17 @@ fn render(event: Event<'_>) -> Result<String, Error> {
             let colors = palette();
             format!("{}✓{} {name}", colors.green, colors.reset)
         }
+        Event::Checked([]) | Event::Planned([]) => "GitHub settings are up to date".to_owned(),
+        Event::Checked(changes) => {
+            let colors = palette();
+            let mut message = render_plan(changes, colors);
+            message.push('\n');
+            message
+        }
         Event::Failed(name) => {
             let colors = palette();
             format!("{}✗{} {name}", colors.red, colors.reset)
         }
-        Event::Planned([]) => "GitHub settings are up to date".to_owned(),
         Event::Planned(changes) => {
             let colors = palette();
             render_plan(changes, colors)

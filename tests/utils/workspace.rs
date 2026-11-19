@@ -1,3 +1,40 @@
+use super::mock;
+
+pub const REPOSITORY: &str = "repos/jruz/agent-config";
+
+pub fn read_steps(topics: &str, actions: &str) -> Vec<mock::Step> {
+    let settings = fixture("settings").to_string();
+    let labels = fixture("labels").to_string();
+    let protection = serde_json::json!({
+        "allow_deletions": {"enabled": false},
+        "allow_force_pushes": {"enabled": true},
+        "enforce_admins": {"enabled": true},
+        "required_linear_history": {"enabled": true},
+        "required_status_checks": null
+    });
+    vec![
+        mock::get(REPOSITORY, 200, &settings),
+        mock::get(
+            &format!("{REPOSITORY}/branches/main/protection"),
+            200,
+            &protection.to_string(),
+        ),
+        mock::get(&format!("{REPOSITORY}/topics"), 200, topics),
+        mock::get(&format!("{REPOSITORY}/actions/permissions"), 200, actions),
+        mock::get(&format!("{REPOSITORY}/vulnerability-alerts"), 204, ""),
+        mock::get(
+            &format!("{REPOSITORY}/automated-security-fixes"),
+            200,
+            r#"{"enabled":false}"#,
+        ),
+        mock::get(
+            &format!("{REPOSITORY}/labels?per_page=100&page=1"),
+            200,
+            &labels,
+        ),
+    ]
+}
+
 pub fn command() -> tokio::process::Command {
     tokio::process::Command::new(env!("CARGO_BIN_EXE_github-settings"))
 }

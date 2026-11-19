@@ -10,6 +10,9 @@ pub enum Error {
     Channel(#[from] mpsc::error::SendError<String>),
     #[error(transparent)]
     #[diagnostic(transparent)]
+    Check(#[from] commands::check::Error),
+    #[error(transparent)]
+    #[diagnostic(transparent)]
     Plan(#[from] commands::plan::Error),
     #[error(transparent)]
     #[diagnostic(transparent)]
@@ -28,6 +31,10 @@ pub async fn run(
     sender: &mpsc::UnboundedSender<String>,
 ) -> Result<process::ExitCode, Error> {
     let code = match arguments.command {
+        cli::Command::Check => {
+            commands::check::run(sender).await?;
+            process::ExitCode::SUCCESS
+        }
         cli::Command::Pull { force } => {
             commands::pull::run(force, sender).await?;
             process::ExitCode::SUCCESS

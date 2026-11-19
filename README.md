@@ -9,13 +9,17 @@ Manage GitHub repository settings through a JSON declaration.
 ```sh
 github-settings pull
 github-settings plan
+github-settings check
 github-settings push
 ```
 
 - `pull --force` overwrites an existing declaration.
 - `plan` previews changes without writes.
+- `check` compares the declaration with live settings without writes.
 - `push` applies changes to the current repository.
-- `plan` and `push` reject declarations targeting a different repository.
+- `plan`, `check`, and `push` reject declarations targeting a different repository.
+
+## Development
 
 - `just run` runs the app.
 - `just check` runs linters.

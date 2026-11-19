@@ -1,42 +1,9 @@
 use crate::utils::{mock, workspace};
 
-const REPOSITORY: &str = "repos/jruz/agent-config";
+use workspace::REPOSITORY;
 const NO_TOPICS: &str = r#"{"names":[]}"#;
 const ENABLED: &str = r#"{"enabled":true}"#;
 const DISABLED: &str = r#"{"enabled":false}"#;
-
-fn read_steps(topics: &str, actions: &str) -> Vec<mock::Step> {
-    let settings = workspace::fixture("settings").to_string();
-    let labels = workspace::fixture("labels").to_string();
-    let protection = serde_json::json!({
-        "allow_deletions": {"enabled": false},
-        "allow_force_pushes": {"enabled": true},
-        "enforce_admins": {"enabled": true},
-        "required_linear_history": {"enabled": true},
-        "required_status_checks": null
-    });
-    vec![
-        mock::get(REPOSITORY, 200, &settings),
-        mock::get(
-            &format!("{REPOSITORY}/branches/main/protection"),
-            200,
-            &protection.to_string(),
-        ),
-        mock::get(&format!("{REPOSITORY}/topics"), 200, topics),
-        mock::get(&format!("{REPOSITORY}/actions/permissions"), 200, actions),
-        mock::get(&format!("{REPOSITORY}/vulnerability-alerts"), 204, ""),
-        mock::get(
-            &format!("{REPOSITORY}/automated-security-fixes"),
-            200,
-            r#"{"enabled":false}"#,
-        ),
-        mock::get(
-            &format!("{REPOSITORY}/labels?per_page=100&page=1"),
-            200,
-            &labels,
-        ),
-    ]
-}
 
 fn topics_step() -> mock::Step {
     let names = [
@@ -79,7 +46,7 @@ async fn failed_push_prints_only_its_report() {
         403,
         r#"{"message":"Resource not accessible by token"}"#,
     );
-    let steps = read_steps(NO_TOPICS, ENABLED)
+    let steps = workspace::read_steps(NO_TOPICS, ENABLED)
         .into_iter()
         .chain([topics_step(), actions])
         .collect();
@@ -101,8 +68,8 @@ async fn failed_push_prints_only_its_report() {
 async fn successful_push_ends_with_its_summary() {
     let state = tempfile::tempdir().expect("state directory");
     let topics = workspace::fixture("topics").to_string();
-    let verification = read_steps(&topics, DISABLED);
-    let steps = read_steps(NO_TOPICS, DISABLED)
+    let verification = workspace::read_steps(&topics, DISABLED);
+    let steps = workspace::read_steps(NO_TOPICS, DISABLED)
         .into_iter()
         .chain([topics_step()])
         .chain(verification)
