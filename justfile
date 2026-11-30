@@ -1,8 +1,8 @@
-mod rust '.just/rust.justfile'
-mod just '.just/just.justfile'
-mod oxfmt '.just/oxfmt.justfile'
-mod git '.just/git.justfile'
-mod tools '.just/tools.justfile'
+mod rust '.just/rust.just'
+mod just '.just/just.just'
+mod oxfmt '.just/oxfmt.just'
+mod git '.just/git.just'
+mod tools '.just/tools.just'
 
 check:
     just just::fmt-check
@@ -15,6 +15,7 @@ fix:
     just rust::fix
 
 setup:
+    direnv allow
     just git::hooks-setup
 
 install:
