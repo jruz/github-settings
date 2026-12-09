@@ -23,6 +23,7 @@ install:
 
 test:
     just rust::test
+    just nushell::test
 
 run *ARGS='':
     just rust::run {{ ARGS }}
@@ -58,3 +59,5 @@ logs-clean:
         | default --empty ($env.HOME | path join .local state)
     )
     rm --force ($state | path join github-settings errors.jsonl)
+
+mod nushell '.just/nushell.just'
