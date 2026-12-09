@@ -37,7 +37,8 @@
 - Show users a short message in declaration terms with a `help` hint.
 - Record request and failure details with `tracing::error!` at the point of failure.
 - Failures are appended as JSON lines to `$XDG_STATE_HOME/github-settings/errors.jsonl`, or `~/.local/state/github-settings/errors.jsonl` when `XDG_STATE_HOME` is unset.
-- Run `just logs-show` to read the log and `just logs-clean` to delete it.
+- `just logs-show` reads the error log.
+- `just logs-clean` deletes the error log.
 
 ## Layers
 
@@ -52,18 +53,21 @@
 
 - Use `justfile` and `.just/` recipes for development tasks.
 - Run Cargo commands through `sandbox`.
-- Run `just check`, `just test`, and `slop-detector` after changes.
-- Run `just schema-build` after changing declaration types.
+- `just check` must pass after changes.
+- `just test` must pass after changes.
+- Run `slop-detector` after changes.
+- `just schema-build` regenerates the schema after declaration type changes.
 
 ## Configuration tools
 
-- Run `just tools::check` after configuration changes.
-- Run `just tools::fix` to format configuration.
+- `just tools::check` validates configuration changes.
+- `just tools::fix` formats configuration.
 - `.tools/` provides its own Nix shell through `.just/tools.justfile`.
-- Keep these checks separate from `just check` and CI.
+- `just check` and CI must not include configuration tool checks.
 
 ## Release
 
 - `just release bump <version>` updates Cargo manifests and commits the version bump.
-- Push the bump to `main`; CI handles tagging and publishing.
+- Push the bump to `main`.
+- CI handles tagging and publishing.
 - `just release delete <tag>` deletes a published release and its tag.
