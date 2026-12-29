@@ -18,6 +18,7 @@ const CONFIG_TYPES = {
 const RUNTIME_COMMANDS = {
     bun: [bun]
     node: [node pnpm]
+    release: [release]
     rust: [cargo cargo-* rustc rustup rustfmt rust-analyzer sqlx]
 }
 
@@ -38,6 +39,7 @@ def help-text []: nothing -> string {
         "  sandbox <command> [...args]  run a command in its runtime container"
         "  sandbox <docker options> -- <command> [...args]  pass explicit Docker run options"
         "  sandbox build [--force]      build missing images for existing Dockerfiles, --force rebuilds all"
+        "  sandbox [podman options --] release <command> [...args]  use the local release builder"
         "  sandbox --help               show this help"
         ""
         "Commands:"
@@ -138,6 +140,8 @@ def image-config [root: path, runtime: string]: nothing -> record {
 
 def runtime-image [root: path, runtime: string]: nothing -> string {
     match $runtime {
+        release if 'SANDBOX_RELEASE_IMAGE' in $env => $env.SANDBOX_RELEASE_IMAGE
+        release => 'docker.io/messense/cargo-zigbuild:0.24.1'
         bun => {
             let version = (open ($root | path join package.json) | get engines.bun)
             $"oven/bun:($version)"
@@ -172,15 +176,22 @@ def pnpm-cache []: nothing -> path {
 
 def cache-dirs [runtime: string]: nothing -> list<path> {
     match $runtime {
-        bun => []
+        bun | release => []
         node => [(pnpm-store) (pnpm-cache)]
         rust => [(cargo-home | path join registry) (cargo-home | path join git)]
     }
 }
 
+def cargo-target-mount []: nothing -> list<string> {
+    if 'SANDBOX_CARGO_TARGET' not-in $env {
+        return []
+    }
+    [--mount $"type=bind,src=($env.SANDBOX_CARGO_TARGET),dst=/app/target/docker"]
+}
+
 def runtime-env [runtime: string]: nothing -> list<string> {
     match $runtime {
-        bun => []
+        bun | release => []
         node => [
             --env $"pnpm_config_store_dir=(pnpm-store)/store"
             --env $"pnpm_config_cache_dir=(pnpm-cache)"
@@ -188,6 +199,7 @@ def runtime-env [runtime: string]: nothing -> list<string> {
         rust => [
             --env $"CARGO_HOME=(cargo-home)"
             --env CARGO_TARGET_DIR=/app/target/docker
+            ...(cargo-target-mount)
         ]
     }
 }
@@ -273,19 +285,34 @@ def tty-flags []: nothing -> list<string> {
     if (is-terminal --stdin) and (is-terminal --stdout) { [--tty] } else { [] }
 }
 
+def repository-mounts [root: path]: nothing -> list<string> {
+    let repository = (^git rev-parse --path-format=absolute --git-common-dir | str trim)
+    if ($repository | str starts-with $"($root)/") {
+        return []
+    }
+    [$repository] | bind-mounts --readonly
+}
+
 def run-sandbox [request: record]: record -> nothing {
     let project = $in
     let root = $project.root
     let config = $project.config
     let relative = ($env.PWD | path relative-to $root)
     let runtime = (runtime-of $request.command)
+    let release = $runtime == release
+    let engine = if $release { 'podman' } else { 'docker' }
+    let options = if $release {
+        [--pull never --userns keep-id]
+    } else {
+        [--interactive ...(tty-flags)]
+    }
     let image = (runtime-image $root $runtime)
     let caches = (cache-dirs $runtime | create-dirs)
+    let command = if $release { $request.args } else { [$request.command ...$request.args] }
     let uid = (^id --user | str trim)
     let gid = (^id --group | str trim)
-    (exec docker run
-        --interactive
-        ...(tty-flags)
+    (exec $engine run
+        ...$options
         --rm
         --user $"($uid):($gid)"
         --read-only
@@ -298,13 +325,13 @@ def run-sandbox [request: record]: record -> nothing {
         --env REVISION
         --mount $"type=bind,src=($root),dst=/app"
         --workdir $"/app/($relative)"
+        ...(repository-mounts $root)
         ...($caches | bind-mounts)
         ...(runtime-env $runtime)
         ...($config | configured-mounts $root)
         ...$request.docker_options
         $image
-        $request.command
-        ...$request.args)
+        ...$command)
 }
 
 # Build missing runtime images

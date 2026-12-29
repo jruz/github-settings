@@ -23,6 +23,7 @@ install:
 
 test:
     just rust::test
+    just nushell::test
 
 run *ARGS='':
     just rust::run {{ ARGS }}
@@ -39,3 +40,5 @@ logs-show:
 
 logs-clean:
     nu scripts/logs.nu clean
+
+mod nushell '.just/nushell.just'
