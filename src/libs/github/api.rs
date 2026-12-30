@@ -18,6 +18,11 @@ pub enum Error {
     #[diagnostic(help("the repository does not exist or GITHUB_TOKEN cannot see it"))]
     NotFound(String),
     #[error("{0}")]
+    #[diagnostic(help(
+        "GITHUB_TOKEN needs Pages and Administration write permissions for this repository"
+    ))]
+    PagesForbidden(String),
+    #[error("{0}")]
     Rejected(String),
     #[error("{0}")]
     #[diagnostic(help(
@@ -106,6 +111,11 @@ pub fn rejected(
     let message = message(status, body);
     match status {
         reqwest::StatusCode::UNAUTHORIZED => Error::Unauthorized(message),
+        reqwest::StatusCode::FORBIDDEN
+            if path.ends_with("/pages") && method != reqwest::Method::GET =>
+        {
+            Error::PagesForbidden(message)
+        }
         reqwest::StatusCode::FORBIDDEN => Error::Forbidden(message),
         reqwest::StatusCode::NOT_FOUND => Error::NotFound(message),
         reqwest::StatusCode::UNPROCESSABLE_ENTITY => Error::Invalid(message),

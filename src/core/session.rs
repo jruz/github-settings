@@ -49,9 +49,8 @@ pub async fn read_changes(client: &api::Client) -> Result<Comparison, Error> {
     let file = path::Path::new("github-settings.json");
     let desired = config::read(file).await?;
     git::check_repository(&desired.repository, &repository)?;
-    let branch = desired.settings.default_branch.as_str();
-    let branch = Some(branch);
-    let current = live::read(client, &desired.repository, branch).await?;
+    let target = Some(&desired);
+    let current = live::read(client, &desired.repository, target).await?;
     let changes = plan::changes(&desired, &current)?;
     Ok(Comparison { changes, desired })
 }

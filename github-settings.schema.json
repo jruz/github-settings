@@ -22,6 +22,16 @@
         "$ref": "#/$defs/Label"
       }
     },
+    "pages": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Pages"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "repository": {
       "$ref": "#/$defs/Repository"
     },
@@ -70,6 +80,53 @@
       },
       "additionalProperties": false,
       "required": ["color", "name"]
+    },
+    "Pages": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "build_type": {
+              "type": "string",
+              "const": "legacy"
+            },
+            "source": {
+              "$ref": "#/$defs/PagesSource"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["build_type", "source"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "build_type": {
+              "type": "string",
+              "const": "workflow"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["build_type"]
+        }
+      ]
+    },
+    "PagesPath": {
+      "type": "string",
+      "enum": ["/docs", "/"]
+    },
+    "PagesSource": {
+      "type": "object",
+      "properties": {
+        "branch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "$ref": "#/$defs/PagesPath"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["branch", "path"]
     },
     "Protection": {
       "type": "object",

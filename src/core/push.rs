@@ -94,9 +94,8 @@ async fn verify(
     client: &api::Client,
     desired: &types::Declaration,
 ) -> Result<Vec<output::Failure>, Error> {
-    let branch = desired.settings.default_branch.as_str();
-    let branch = Some(branch);
-    let current = live::read(client, &desired.repository, branch).await?;
+    let target = Some(desired);
+    let current = live::read(client, &desired.repository, target).await?;
     let remaining = plan::changes(desired, &current)?;
     let unchanged = remaining
         .iter()

@@ -82,6 +82,21 @@ pub fn changes(
     let mut candidates = vec![visibility];
     candidates.extend(settings);
     candidates.extend([topics, protection, actions]);
+    if desired.pages.is_some() {
+        let method = if live.pages.is_some() {
+            reqwest::Method::PUT
+        } else {
+            reqwest::Method::POST
+        };
+        let pages = difference(
+            "pages",
+            method,
+            &format!("{base}/pages"),
+            &live.pages,
+            &desired.pages,
+        )?;
+        candidates.push(pages);
+    }
     if desired.security.automated_security_fixes {
         candidates.extend([alerts, fixes]);
     } else {

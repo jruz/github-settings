@@ -26,17 +26,32 @@ pub enum Error {
     Validation(#[from] types::Error),
 }
 
-#[tracing::instrument(skip(client))]
+#[derive(serde::Deserialize)]
+struct RepositoryInfo {
+    has_pages: Option<bool>,
+    #[serde(flatten)]
+    settings: types::Settings,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(tag = "build_type", rename_all = "lowercase")]
+enum Site {
+    Legacy { source: types::PagesSource },
+    Workflow,
+}
+
+#[tracing::instrument(skip(client, desired))]
 pub async fn read(
     client: &api::Client,
     repository: &types::Repository,
-    branch: Option<&str>,
+    desired: Option<&types::Declaration>,
 ) -> Result<types::Declaration, Error> {
     let base = format!("repos/{}", repository.0);
     let settings_read = read_json(client, &base);
-    let settings: types::Settings = within("settings", repository, settings_read).await?;
-    let branch = match branch {
-        Some(branch) => branch,
+    let info: RepositoryInfo = within("settings", repository, settings_read).await?;
+    let settings = info.settings;
+    let branch = match desired {
+        Some(declaration) => &declaration.settings.default_branch,
         None => &settings.default_branch,
     };
     let protection_path = format!("{base}/branches/{}/protection", api::segment(branch));
@@ -58,7 +73,21 @@ pub async fn read(
         within("security.automated_security_fixes", repository, fixes_read).await?;
     let labels_read = read_labels(client, &base);
     let labels = within("labels", repository, labels_read).await?;
+    let pages = if info.has_pages == Some(true)
+        && desired.is_none_or(|declaration| declaration.pages.is_some())
+    {
+        let path = format!("{base}/pages");
+        let site_read = read_json(client, &path);
+        let site = within("pages", repository, site_read).await?;
+        Some(match site {
+            Site::Legacy { source } => types::Pages::Legacy { source },
+            Site::Workflow => types::Pages::Workflow,
+        })
+    } else {
+        None
+    };
     let declaration = types::Declaration {
+        pages,
         repository: repository.clone(),
         settings,
         topics,

@@ -8,6 +8,8 @@ pub enum Error {
     EmptyBranch,
     #[error("label names cannot be empty")]
     EmptyLabel,
+    #[error("pages.source.branch cannot be empty")]
+    EmptyPagesBranch,
     #[error("invalid repository: {0}; expected owner/repo")]
     Repository(String),
     #[error("required_approving_review_count must be at most 6")]
@@ -16,6 +18,35 @@ pub enum Error {
     Topic(String),
     #[error("a repository can have at most 20 topics")]
     TopicCount,
+}
+
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(tag = "build_type", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Pages {
+    Legacy { source: PagesSource },
+    Workflow,
+}
+
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct PagesSource {
+    #[schemars(length(min = 1))]
+    pub branch: String,
+    pub path: PagesPath,
+}
+
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+pub enum PagesPath {
+    #[serde(rename = "/docs")]
+    Docs,
+    #[serde(rename = "/")]
+    Root,
 }
 
 #[derive(
@@ -33,6 +64,8 @@ pub struct Declaration {
     #[serde(deserialize_with = "nullable")]
     pub branch_protection: Option<Protection>,
     pub labels: Vec<Label>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pages: Option<Pages>,
     pub repository: Repository,
     pub security: Security,
     pub settings: Settings,
@@ -208,6 +241,11 @@ pub fn normalize(mut declaration: Declaration) -> Result<Declaration, Error> {
     repository(&declaration.repository.0)?;
     if declaration.settings.default_branch.is_empty() {
         return Err(Error::EmptyBranch);
+    }
+    if let Some(Pages::Legacy { source }) = &declaration.pages
+        && source.branch.trim().is_empty()
+    {
+        return Err(Error::EmptyPagesBranch);
     }
     normalize_topics(&mut declaration.topics)?;
     if let Some(protection) = &mut declaration.branch_protection {
